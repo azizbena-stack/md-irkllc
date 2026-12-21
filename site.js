@@ -121,16 +121,22 @@ const saison = Math.floor(((new Date().getMonth() + 1) % 12) / 3), VUES = ['vape
 $('#cartes-saisons').innerHTML = SAISONS.map(([n, m, h, s], i) => `<article${i === saison ? ' class="ici"' : ''}><img src="film/${VUES[i]}.jpg" alt="" loading="lazy"><h3>${n}</h3><time>${m}${i === saison ? ', en ce moment' : ''}</time><p class="soin-saison">${s}</p><ul>${h.map(x => `<li>${x}</li>`).join('')}</ul><p>${TEXTES_SAISONS[i]}</p></article>`).join('');
 
 // ---------- musique douce : au clic seulement (les navigateurs interdisent le son automatique) ----------
-const zik = $('#musique'); let fondu, zikVoulue = false;
-function musique(on) {
-  clearInterval(fondu); if (on) { if (zik.paused) zik.volume = 0; zik.play().catch(() => { zikVoulue = false; $('#zik').setAttribute('aria-pressed', false); }); }
-  fondu = setInterval(() => { // montée et descente en 1,5 s
-    const v = zik.volume + (on ? .02 : -.02); zik.volume = Math.min(.6, Math.max(0, v));
-    if (on ? v >= .6 : v <= 0) { clearInterval(fondu); if (!on) zik.pause(); }
+const zik = $('#musique'); let fondu, niveau = 0, zikVoulue = false;
+function musique(on) { // l'iPhone ignore zik.volume (toujours 1) : on compte nous-mêmes, et la pause arrive quoi qu'il en soit en 0,4 s
+  clearInterval(fondu); if (on) { zik.volume = niveau; zik.play().catch(() => { if (!zik.paused) return; zikVoulue = false; $('#zik').setAttribute('aria-pressed', false); }); }
+  fondu = setInterval(() => {
+    niveau = Math.min(.6, Math.max(0, niveau + (on ? .02 : -.075))); zik.volume = niveau;
+    if (niveau === (on ? .6 : 0)) { clearInterval(fondu); if (!on) zik.pause(); }
   }, 50);
 }
 $('#zik').onclick = () => { zikVoulue = !zikVoulue; $('#zik').setAttribute('aria-pressed', zikVoulue); musique(zikVoulue); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) { clearInterval(fondu); zik.pause(); } else if (zikVoulue) musique(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { clearInterval(fondu); niveau = 0; zik.pause(); } else if (zikVoulue) musique(true); });
+
+// ---------- menu du téléphone ----------
+const menu = on => { $('#tete').classList.toggle('ouvert', on); $('#menu').setAttribute('aria-expanded', on); $('#menu').setAttribute('aria-label', on ? 'Fermer le menu' : 'Ouvrir le menu'); };
+$('#menu').onclick = () => menu(!$('#tete').classList.contains('ouvert'));
+document.addEventListener('click', e => { if (!e.target.closest('#menu') && (e.target.closest('#nav a') || !e.target.closest('#tete'))) menu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#tete').classList.contains('ouvert')) { menu(false); $('#menu').focus(); } });
 
 // ---------- photos de la cabine : flèches ----------
 const mur = $('#mur'), [avantPhoto, apresPhoto] = $$('.fleche');
